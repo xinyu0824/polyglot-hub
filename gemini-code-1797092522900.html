@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>英法雙語學習庫</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Plus+Jakarta+Sans:wght@500;700&display=swap');
+    body { font-family: 'Plus Jakarta Sans', 'Noto Sans TC', sans-serif; background-color: #f8fafc; color: #1e293b; }
+    .swipe-card { transition: transform 0.25s ease, opacity 0.25s ease; touch-action: pan-y; user-select: none; }
+    .swipe-card.dragging { transition: none; }
+    .tab-active { border-bottom: 3px solid #4f46e5; color: #4f46e5; font-weight: 700; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 頂部導覽列 -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="text-xl">🎧</span>
+        <h1 class="text-base font-bold text-slate-800">英法雙語學習庫</h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="sync-status" class="text-[11px] text-slate-400">本機儲存</span>
+        <button onclick="openSettingsModal()" class="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg">
+          ⚙️ 設定與同步
+        </button>
+      </div>
+    </div>
+
+    <nav class="max-w-5xl mx-auto px-4 flex gap-6 overflow-x-auto no-scrollbar text-sm">
+      <button onclick="switchTab('daily')" id="tab-daily" class="py-2.5 whitespace-nowrap tab-active">🃏 每日 5 單字</button>
+      <button onclick="switchTab('tutor')" id="tab-tutor" class="py-2.5 whitespace-nowrap text-slate-600 hover:text-indigo-600">🗣️ AI 情境口說</button>
+      <button onclick="switchTab('book')" id="tab-book" class="py-2.5 whitespace-nowrap text-slate-600 hover:text-indigo-600">📖 圖解書目錄</button>
+      <button onclick="switchTab('songs')" id="tab-songs" class="py-2.5 whitespace-nowrap text-slate-600 hover:text-indigo-600">🎵 歌曲與歌詞庫</button>
+      <button onclick="switchTab('reels')" id="tab-reels" class="py-2.5 whitespace-nowrap text-slate-600 hover:text-indigo-600">🎬 短影音筆記</button>
+    </nav>
+  </header>
+
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-5">
+
+    <!-- ==================== 1. 每日 5 單字 ==================== -->
+    <section id="sec-daily" class="space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="flex items-center gap-2">
+          <button onclick="setDailyLang('FR')" id="btn-lang-fr" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white">🇫🇷 法文</button>
+          <button onclick="setDailyLang('EN')" id="btn-lang-en" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">🇬🇧 英文</button>
+        </div>
+        <div class="flex items-center gap-2.5 text-xs text-slate-600">
+          <span>進度：<strong id="daily-progress" class="text-indigo-600">0 / 5</strong></span>
+          <button onclick="resetDailyDeck()" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded-md">🔄 換一組</button>
+          <button onclick="openAddVocabModal()" class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-medium rounded-md">＋ 新增單字</button>
+        </div>
+      </div>
+
+      <!-- 單一處操作說明 -->
+      <div class="flex justify-center gap-3 text-xs text-slate-500">
+        <span class="px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-full">👈 左滑 / ←：已了解</span>
+        <span class="px-2.5 py-1 bg-amber-50 text-amber-700 rounded-full">👆 雙擊 / ↓：有聽過</span>
+        <span class="px-2.5 py-1 bg-rose-50 text-rose-700 rounded-full">👉 右滑 / →：不知道</span>
+      </div>
+
+      <!-- 卡片區 -->
+      <div class="max-w-md mx-auto">
+        <div id="card-container" class="relative min-h-[300px] flex items-center justify-center"></div>
+
+        <div class="grid grid-cols-3 gap-3 mt-4">
+          <button onclick="handleSwipeDecision('known')" class="py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl text-sm shadow-sm">
+            👈 已了解
+          </button>
+          <button onclick="handleSwipeDecision('heard')" class="py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-sm shadow-sm">
+            👆 有聽過
+          </button>
+          <button onclick="handleSwipeDecision('unknown')" class="py-2.5 bg-rose-500 hover:bg-rose-600 text-white font-bold rounded-xl text-sm shadow-sm">
+            👉 不知道
+          </button>
+        </div>
+      </div>
+
+      <!-- 單字總表 -->
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mt-6">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-bold text-slate-800 text-sm">📚 單字庫</h3>
+          <input type="text" id="vocab-search" oninput="renderVocabTable()" placeholder="搜尋單字或字義..." class="text-xs border border-slate-300 rounded-lg px-3 py-1.5 w-44" />
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-600 border-b">
+              <tr>
+                <th class="p-2.5">語言</th>
+                <th class="p-2.5">單字 / 片語</th>
+                <th class="p-2.5">中文意思</th>
+                <th class="p-2.5">狀態</th>
+                <th class="p-2.5">發音</th>
+              </tr>
+            </thead>
+            <tbody id="vocab-table-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. AI 情境口說 ==================== -->
+    <section id="sec-tutor" class="hidden space-y-4">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-bold text-slate-800 text-sm">🗣️ 中英法情境口說（卡詞可直接打中文）</h2>
+          <div class="flex items-center gap-2">
+            <select id="scenario-select" onchange="applyScenarioPrompt()" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-slate-50">
+              <option value="登山健行（遇到蛇、看花、跟誰去、交通方式）">⛰️ 登山健行</option>
+              <option value="周末戶外烤肉（備料、生火、食物）">🔥 戶外烤肉</option>
+              <option value="巴黎咖啡館點餐與輕食">☕ 咖啡館點餐</option>
+              <option value="地鐵站問路與買票">🚇 地鐵站問路</option>
+              <option value="聊寵物照顧與日常">🦎 寵物日常</option>
+            </select>
+            <button onclick="randomScenario()" class="px-2.5 py-1.5 text-xs bg-indigo-50 text-indigo-700 font-bold rounded-lg">🎲 換題</button>
+          </div>
+        </div>
+
+        <p id="scenario-hint" class="text-xs text-slate-600 bg-indigo-50/70 p-3 rounded-xl">
+          情境提示：週末爬山，與誰同行、交通方式、沿途看到的花草或動物（如蛇）。
+        </p>
+
+        <div class="space-y-2">
+          <div class="flex justify-end">
+            <button onclick="startVoiceDictation()" class="px-2.5 py-1 text-xs bg-rose-50 text-rose-600 rounded-md font-medium">🎙️ 語音輸入</button>
+          </div>
+          <textarea id="tutor-input" rows="3" placeholder="輸入中英法混搭句子，例如：Yesterday I went hiking, 遇到一條 snake, very 恐怖..." class="w-full border border-slate-300 rounded-xl p-3 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"></textarea>
+          <div class="flex justify-end">
+            <button onclick="runAITutor()" id="btn-run-tutor" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl">
+              ✨ 批改與追問
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="tutor-result-box" class="hidden bg-white p-4 rounded-2xl border border-indigo-200 shadow-sm space-y-3">
+        <div id="tutor-ai-content" class="space-y-3 text-sm leading-relaxed"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. 圖解書目錄 ==================== -->
+    <section id="sec-book" class="hidden space-y-4">
+      <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <h2 class="font-bold text-slate-800 text-sm">📖 圖解法語單字目錄（PARTIE 1~11）</h2>
+        <span class="text-xs bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-lg font-bold">進度：<span id="book-progress-text">0 / 83</span></span>
+      </div>
+
+      <!-- 音檔控制列（支援重複播放與雲端原音） -->
+      <div class="bg-slate-800 text-white p-3.5 rounded-xl flex flex-wrap items-center justify-between gap-3 shadow sticky top-24 z-20">
+        <div class="text-xs">
+          <div id="now-playing-title" class="font-bold">未選擇單元</div>
+          <div id="now-playing-sub" class="text-slate-300 text-[11px]">支援背景與鎖屏連續播放</div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="toggleBookLoop()" id="btn-book-loop" class="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded text-xs font-medium">
+            🔁 重複播放：關
+          </button>
+          <button onclick="stopAllAudio()" class="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded text-xs font-medium">
+            ⏹️ 停止
+          </button>
+          <select id="speech-rate" class="bg-slate-700 text-white text-xs rounded px-2 py-1">
+            <option value="0.75">0.75x</option>
+            <option value="0.9" selected>0.9x</option>
+            <option value="1.0">1.0x</option>
+          </select>
+        </div>
+        <audio id="cloud-audio-player" class="hidden"></audio>
+      </div>
+
+      <div id="book-tree-container" class="space-y-2.5"></div>
+    </section>
+
+    <!-- ==================== 4. 歌曲與歌詞庫 ==================== -->
+    <section id="sec-songs" class="hidden space-y-4">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+        <h2 class="font-bold text-slate-800 text-sm">🎵 Spotify 歌曲與歌詞庫（自動比對每日單字）</h2>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-2.5">
+          <select id="song-lang" class="border border-slate-300 rounded-xl px-3 py-2 text-xs">
+            <option value="FR">🇫🇷 法文歌曲</option>
+            <option value="EN">🇬🇧 英文歌曲</option>
+          </select>
+          <input type="text" id="song-title" placeholder="歌名" class="border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+          <input type="text" id="song-spotify-url" placeholder="Spotify 連結 (https://open.spotify.com/track/...)" class="border border-slate-300 rounded-xl px-3 py-2 text-xs md:col-span-2" />
+        </div>
+        <textarea id="song-lyrics" rows="3" placeholder="貼上原文歌詞與中文對照..." class="w-full border border-slate-300 rounded-xl p-3 text-xs"></textarea>
+        <div class="flex justify-end">
+          <button onclick="addSong()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl">＋ 加入歌單</button>
+        </div>
+      </div>
+
+      <div id="songs-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- ==================== 5. 短影音筆記 ==================== -->
+    <section id="sec-reels" class="hidden space-y-4">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+        <h2 class="font-bold text-slate-800 text-sm">🎬 Meme / Reel 筆記（自動同步至單字庫）</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          <select id="reel-lang" class="border border-slate-300 rounded-xl px-3 py-2 text-xs">
+            <option value="FR">🇫🇷 法文</option>
+            <option value="EN">🇬🇧 英文</option>
+          </select>
+          <input type="text" id="reel-url" placeholder="影片連結（選填）" class="border border-slate-300 rounded-xl px-3 py-2 text-xs md:col-span-2" />
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          <input type="text" id="reel-quote" placeholder="原文金句" class="border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+          <input type="text" id="reel-note" placeholder="中文意思與用法" class="border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+        </div>
+        <div class="flex justify-end">
+          <button onclick="addReelNote()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl">＋ 儲存筆記</button>
+        </div>
+      </div>
+
+      <div id="reels-list" class="space-y-2.5"></div>
+    </section>
+
+  </main>
+
+  <!-- ==================== 設定 Modal ==================== -->
+  <div id="settings-modal" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h3 class="font-bold text-slate-800 text-sm">⚙️ 設定與 Google 雲端同步</h3>
+        <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-600">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Gemini API Key：</label>
+          <input type="password" id="setting-gemini-key" placeholder="AIzaSy..." class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+        </div>
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Google Apps Script Web App 網址：</label>
+          <input type="text" id="setting-gas-url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+        </div>
+        <div class="pt-2 border-t flex flex-wrap gap-2">
+          <button onclick="pullFromCloud()" class="px-3 py-2 bg-indigo-600 text-white rounded-lg font-medium">⬇️ 從雲端載入</button>
+          <button onclick="pushToCloud()" class="px-3 py-2 bg-emerald-600 text-white rounded-lg font-medium">⬆️ 推送至雲端</button>
+          <button onclick="exportBackupJSON()" class="px-3 py-2 bg-slate-100 text-slate-700 rounded-lg font-medium">匯出 JSON</button>
+        </div>
+      </div>
+      <div class="flex justify-end pt-2">
+        <button onclick="saveSettings()" class="px-4 py-2 bg-slate-800 text-white text-xs font-bold rounded-lg">儲存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 新增單字 Modal（精簡版） ==================== -->
+  <div id="add-vocab-modal" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h3 class="font-bold text-slate-800 text-sm">＋ 新增單字 / 片語</h3>
+        <button onclick="closeAddVocabModal()" class="text-slate-400 hover:text-slate-600">✕</button>
+      </div>
+      <div class="space-y-2.5 text-xs">
+        <select id="new-vocab-lang" class="w-full border border-slate-300 rounded-lg px-3 py-2">
+          <option value="FR">🇫🇷 法文</option>
+          <option value="EN">🇬🇧 英文</option>
+        </select>
+        <input type="text" id="new-vocab-word" placeholder="單字或片語" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+        <input type="text" id="new-vocab-meaning" placeholder="中文意思" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+        <input type="text" id="new-vocab-example" placeholder="例句（選填）" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="closeAddVocabModal()" class="px-3 py-2 bg-slate-100 rounded-lg text-xs">取消</button>
+        <button onclick="saveNewVocab()" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-xs font-bold">儲存</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== 書本目錄資料 (PARTIE 1 ~ 11) ====================
+    const BOOK_CURRICULUM = [
+      { partie: "PARTIE 1 居家", chapitres: [
+        { name: "Chapitre 1 客廳", units: ["1. 看電視 (Regarder la télé)", "2. 聊天、談正事 (Discuter)", "3. 做家事 (Faire le ménage)"] },
+        { name: "Chapitre 2 廚房", units: ["1. 烹飪 (Cuisiner)", "2. 烘焙 (Faire de la pâtisserie)", "3. 用餐 (Prendre un repas)"] },
+        { name: "Chapitre 3 臥室", units: ["1. 換衣服 (S'habiller)", "2. 化妝 (Se maquiller)", "3. 睡覺 (Dormir)"] },
+        { name: "Chapitre 4 浴廁", units: ["1. 洗澡 (Prendre une douche)", "2. 上廁所 (Aller aux toilettes)", "3. 洗衣服 (Faire la lessive)"] }
+      ]},
+      { partie: "PARTIE 2 交通", chapitres: [
+        { name: "Chapitre 1 地鐵站", units: ["1. 進站 (Entrer dans la station)", "2. 搭車 (Prendre le métro)", "3. 出站 (Sortir du métro)"] },
+        { name: "Chapitre 2 火車站", units: ["1. 進站 (Entrer dans la gare)", "2. 搭車 (Prendre le train)", "3. 出站 (Sortir de la gare)"] },
+        { name: "Chapitre 3 巴士站", units: ["1. 等巴士 (Attendre le bus)", "2. 上巴士 (Monter dans le bus)", "3. 下巴士 (Descendre du bus)"] },
+        { name: "Chapitre 4 機場", units: ["1. 登機報到 (L'enregistrement)", "2. 在飛機上 (Dans l'avion)", "3. 過海關 (Passer la douane)"] },
+        { name: "Chapitre 5 馬路", units: ["1. 走路 (Marcher)", "2. 開車 (Conduire)", "3. 騎機車、腳踏車 (Faire du vélo / scooter)"] }
+      ]},
+      { partie: "PARTIE 3 到巴黎旅遊", chapitres: [
+        { name: "Chapitre 1 主要觀光景點", units: ["1. 參觀景點 (Visiter les monuments)", "2. 參觀博物館 (Visiter un musée)", "3. 飯店入住與退房 (À l'hôtel)"] },
+        { name: "Chapitre 2 特色景點一日小旅行", units: ["1. 逛當地商店與景點 (Se promener)", "2. 喝咖啡 (Prendre un café)"] }
+      ]},
+      { partie: "PARTIE 4 教育機構", chapitres: [
+        { name: "Chapitre 1 大學", units: ["1. 上課 (Assister à un cours)", "2. 申請學校 (S'inscrire à l'université)", "3. 去學校餐廳 (Aller au restaurant universitaire)"] },
+        { name: "Chapitre 2 從小學到高中", units: ["1. 上學 (Aller à l'école)", "2. 課堂上 (En classe)", "3. 考試 (Passer un examen)"] }
+      ]},
+      { partie: "PARTIE 5 工作場所", chapitres: [
+        { name: "Chapitre 1 銀行", units: ["1. 開戶 (Ouvrir un compte)", "2. 存款與保險 (Épargne et assurance)"] },
+        { name: "Chapitre 2 郵局", units: ["1. 郵寄及領取信件 (Envoyer et retirer du courrier)", "2. 購買信封 (Acheter des enveloppes)"] },
+        { name: "Chapitre 3 電信公司", units: ["1. 申辦手機、網路 (Souscrire un forfait)", "2. 了解手機功能 (Les fonctions du téléphone)"] }
+      ]},
+      { partie: "PARTIE 6 購物", chapitres: [
+        { name: "Chapitre 1 超市、傳統市集", units: ["1. 挑選食材 (Choisir les ingrédients)", "2. 挑選民生用品 (Les produits du quotidien)", "3. 決定購買、結帳 (Passer à la caisse)"] },
+        { name: "Chapitre 2 百貨公司", units: ["1. 買精品 (Acheter des articles de luxe)", "2. 參加折扣活動 (Profiter des soldes)"] },
+        { name: "Chapitre 3 網路商店", units: ["1. 瀏覽商城 (Parcourir la boutique en ligne)", "2. 下單 (Passer une commande)"] }
+      ]},
+      { partie: "PARTIE 7 飲食", chapitres: [
+        { name: "Chapitre 1 咖啡館", units: ["1. 挑選咖啡 (Choisir un café)", "2. 挑選輕食 (Choisir un en-cas)"] },
+        { name: "Chapitre 2 餐廳", units: ["1. 點餐 (Commander)", "2. 用餐 (Manger au restaurant)", "3. 結帳 (Payer l'addition)"] },
+        { name: "Chapitre 3 酒吧", units: ["1. 喝酒 (Boire un verre)", "2. 聚會 (Faire la fête)"] }
+      ]},
+      { partie: "PARTIE 8 生活保健", chapitres: [
+        { name: "Chapitre 1 診所", units: ["1. 預約掛號 (Prendre rendez-vous)", "2. 看診 (La consultation)"] },
+        { name: "Chapitre 2 醫院", units: ["1. 做健康檢查 (Faire un bilan de santé)", "2. 醫院各科 (Les services de l'hôpital)", "3. 手術 (L'opération)"] },
+        { name: "Chapitre 3 藥局", units: ["1. 領藥 (Retirer des médicaments)", "2. 購買保健食品和醫療用品 (Compléments alimentaires)", "3. 挑選保養品 (Choisir des soins)"] },
+        { name: "Chapitre 4 獸醫診所", units: ["1. 做檢查 (L'examen vétérinaire)", "2. 帶寵物去治療 (Soigner son animal)", "3. 寵物 (Les animaux de compagnie)"] }
+      ]},
+      { partie: "PARTIE 9 休閒娛樂", chapitres: [
+        { name: "Chapitre 1 電影院、劇院", units: ["1. 購票 (Acheter des billets)", "2. 看電影 (Regarder un film)", "3. 看舞台劇 (Voir une pièce de théâtre)"] },
+        { name: "Chapitre 2 花店", units: ["1. 挑選花的種類 (Choisir des fleurs)", "2. 購買花束 (Acheter un bouquet)"] },
+        { name: "Chapitre 3 展覽館", units: ["1. 看展覽 (Visiter une exposition)"] },
+        { name: "Chapitre 4 美容沙龍", units: ["1. 造型設計 (La coiffure)", "2. 美甲 (La manucure)"] }
+      ]},
+      { partie: "PARTIE 10 體育活動和競賽", chapitres: [
+        { name: "Chapitre 1 足球場", units: ["1. 幫球隊加油 (Encourager l'équipe)", "2. 比賽 (Le match de foot)"] },
+        { name: "Chapitre 2 籃球場", units: ["1. 打全場比賽 (Jouer au basket)"] },
+        { name: "Chapitre 3 游泳池", units: ["1. 換上泳具 (Se changer à la piscine)", "2. 游泳 (Nager)"] }
+      ]},
+      { partie: "PARTIE 11 特殊場合", chapitres: [
+        { name: "Chapitre 1 節日", units: ["1. 慶祝 (Célébrer)", "2. 傳統特定美食 (Les plats traditionnels)"] },
+        { name: "Chapitre 2 婚禮", units: ["1. 證婚 (La cérémonie de mariage)", "2. 參加婚禮 (Assister au mariage)", "3. 參加喜宴 (Le banquet de mariage)"] },
+        { name: "Chapitre 3 派對", units: ["1. 玩遊戲 (Jouer à des jeux)", "2. 跳舞 (Danser)"] }
+      ]}
+    ];
+
+    // ==================== 初始資料 ====================
+    const DEFAULT_STATE = {
+      geminiKey: "",
+      gasUrl: "",
+      vocab: [
+        { id: "v1", lang: "FR", word: "genre", meaning: "種類；口語：就、好像、真的假的", example: "Non mais genre ?! 真的假的？！", status: "heard", lastDate: "2026-12-10" },
+        { id: "v2", lang: "FR", word: "douleur", meaning: "痛苦、疼痛", example: "La douleur s'en va avec le temps.", status: "unknown", lastDate: null },
+        { id: "v3", lang: "FR", word: "se promener", meaning: "散步、逛逛", example: "J'aime me promener dans le parc.", status: "known", lastDate: "2026-12-08" },
+        { id: "v4", lang: "FR", word: "l'addition", meaning: "帳單", example: "L'addition, s'il vous plaît.", status: "heard", lastDate: "2026-12-11" },
+        { id: "v5", lang: "FR", word: "effrayant", meaning: "令人害怕的", example: "Le serpent était très effrayant.", status: "unknown", lastDate: null },
+        { id: "v6", lang: "EN", word: "terrifying", meaning: "極度可怕的", example: "Running into a snake on the trail was terrifying.", status: "heard", lastDate: "2026-12-09" },
+        { id: "v7", lang: "EN", word: "stroll", meaning: "悠閒散步", example: "We took a relaxing stroll after dinner.", status: "known", lastDate: "2026-12-05" },
+        { id: "v8", lang: "EN", word: "trailhead", meaning: "登山口", example: "We arrived at the trailhead at 7 AM.", status: "unknown", lastDate: null },
+        { id: "v9", lang: "EN", word: "spontaneous", meaning: "自發性的、說走就走的", example: "It was a spontaneous weekend trip.", status: "heard", lastDate: "2026-12-10" },
+        { id: "v10", lang: "EN", word: "exhausting", meaning: "令人筋疲力盡的", example: "Climbing the steep hill was exhausting.", status: "known", lastDate: "2026-12-07" }
+      ],
+      songs: [
+        {
+          id: "s1",
+          lang: "FR",
+          title: "L'assasymphonie - Mozart, l'opéra rock",
+          spotifyUrl: "https://open.spotify.com/track/3s4U7OHV7gnj42VV72eSZ6",
+          lyrics: "Je dors, et je meurs, la douleur est ma seule amie...\n我沉睡，我消逝，痛苦是我唯一的朋友..."
+        },
+        {
+          id: "s2",
+          lang: "EN",
+          title: "Snowman - Sia",
+          spotifyUrl: "https://open.spotify.com/track/7uoFMmxln0GPXQ0AcCBXRq",
+          lyrics: "Don't cry, snowman, not in front of me...\n別哭，雪人，別在我面前哭泣..."
+        }
+      ],
+      reels: [
+        { id: "r1", lang: "FR", url: "", quote: "C'est ouf !", note: "太狂了吧！（fou 的倒裝俚語）" }
+      ],
+      bookProgress: {}
+    };
+
+    let appState = JSON.parse(localStorage.getItem("polyglot_hub_v2")) || DEFAULT_STATE;
+    function saveState() {
+      localStorage.setItem("polyglot_hub_v2", JSON.stringify(appState));
+      if (appState.gasUrl) pushToCloud(true);
+    }
+
+    // ==================== 分頁切換 ====================
+    function switchTab(tabName) {
+      stopAllAudio();
+      ["daily", "tutor", "book", "songs", "reels"].forEach(t => {
+        document.getElementById(`sec-${t}`).classList.toggle("hidden", t !== tabName);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tabName) {
+          btn.classList.add("tab-active");
+          btn.classList.remove("text-slate-600");
+        } else {
+          btn.classList.remove("tab-active");
+          btn.classList.add("text-slate-600");
+        }
+      });
+    }
+
+    // ==================== 背景與鎖屏防休眠語音引擎 ====================
+    let isCardLooping = false;
+    let isBookLooping = false;
+    let loopTimer = null;
+    let wakeLock = null;
+
+    async function requestWakeLock() {
+      try {
+        if ("wakeLock" in navigator && !wakeLock) {
+          wakeLock = await navigator.wakeLock.request("screen");
+        }
+      } catch {}
+    }
+
+    function releaseWakeLock() {
+      if (wakeLock) {
+        wakeLock.release().catch(() => {});
+        wakeLock = null;
+      }
+    }
+
+    function updateMediaSession(title, artist) {
+      if ("mediaSession" in navigator) {
+        navigator.mediaSession.metadata = new MediaMetadata({ title, artist });
+        navigator.mediaSession.setActionHandler("pause", stopAllAudio);
+        navigator.mediaSession.setActionHandler("stop", stopAllAudio);
+      }
+    }
+
+    function stopAllAudio() {
+      isCardLooping = false;
+      isBookLooping = false;
+      clearTimeout(loopTimer);
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      const player = document.getElementById("cloud-audio-player");
+      if (player) {
+        player.pause();
+        player.loop = false;
+      }
+      const loopBtn = document.getElementById("btn-card-loop");
+      if (loopBtn) {
+        loopBtn.textContent = "🔁 重複放";
+        loopBtn.className = "inline-flex items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-full text-xs font-bold";
+      }
+      const bookLoopBtn = document.getElementById("btn-book-loop");
+      if (bookLoopBtn) {
+        bookLoopBtn.textContent = "🔁 重複播放：關";
+        bookLoopBtn.className = "px-2.5 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded text-xs font-medium";
+      }
+      releaseWakeLock();
+    }
+
+    function speakText(text, lang = "FR", loop = false) {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      clearTimeout(loopTimer);
+
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = lang === "FR" ? "fr-FR" : "en-US";
+      const rateEl = document.getElementById("speech-rate");
+      utter.rate = rateEl ? parseFloat(rateEl.value) : 0.9;
+
+      updateMediaSession(text, lang === "FR" ? "法語朗讀" : "英語朗讀");
+      if (loop) requestWakeLock();
+
+      utter.onend = () => {
+        if ((loop && isCardLooping) || (loop && isBookLooping)) {
+          loopTimer = setTimeout(() => speakText(text, lang, true), 1100);
+        }
+      };
+      window.speechSynthesis.speak(utter);
+    }
+
+    function toggleCardLoop(word, lang) {
+      if (isCardLooping) {
+        stopAllAudio();
+      } else {
+        stopAllAudio();
+        isCardLooping = true;
+        const btn = document.getElementById("btn-card-loop");
+        if (btn) {
+          btn.textContent = "⏹️ 停止重複";
+          btn.className = "inline-flex items-center gap-1 px-3 py-1.5 bg-indigo-600 text-white rounded-full text-xs font-bold";
+        }
+        speakText(word, lang, true);
+      }
+    }
+
+    // ==================== 1. 每日 5 單字 ====================
+    let currentDailyLang = "FR";
+    let dailyDeck = [];
+    let currentCardIdx = 0;
+    let lastSwipeResult = null;
+
+    function setDailyLang(lang) {
+      stopAllAudio();
+      currentDailyLang = lang;
+      document.getElementById("btn-lang-fr").className = lang === "FR"
+        ? "px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white"
+        : "px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600";
+      document.getElementById("btn-lang-en").className = lang === "EN"
+        ? "px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white"
+        : "px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600";
+      resetDailyDeck();
+    }
+
+    function resetDailyDeck() {
+      stopAllAudio();
+      const pool = appState.vocab.filter(v => v.lang === currentDailyLang);
+      const sorted = [...pool].sort((a, b) => {
+        const score = s => s === "unknown" ? 0 : s === "heard" ? 1 : 2;
+        return score(a.status) - score(b.status) + (Math.random() - 0.5);
+      });
+      dailyDeck = sorted.slice(0, 5);
+      currentCardIdx = 0;
+      lastSwipeResult = null;
+      renderSwipeCard();
+    }
+
+    function findLinkedSongs(word, lang) {
+      if (!word) return [];
+      const clean = word.toLowerCase().replace(/^(le|la|les|un|une|des|se|s'|l')\s+/i, "").trim();
+      if (clean.length < 3) return [];
+      return appState.songs.filter(s => s.lang === lang && s.lyrics && s.lyrics.toLowerCase().includes(clean));
+    }
+
+    function renderSwipeCard() {
+      const container = document.getElementById("card-container");
+      document.getElementById("daily-progress").textContent = `${Math.min(currentCardIdx, dailyDeck.length)} / ${dailyDeck.length}`;
+
+      if (dailyDeck.length === 0) {
+        container.innerHTML = `<div class="bg-white p-8 rounded-2xl border text-center text-sm text-slate-500">尚無單字，請點擊「＋ 新增單字」。</div>`;
+        return;
+      }
+
+      if (currentCardIdx >= dailyDeck.length) {
+        stopAllAudio();
+        container.innerHTML = `
+          <div class="bg-white p-8 rounded-2xl border border-indigo-200 shadow-sm text-center space-y-4 w-full">
+            <div class="text-3xl">✅</div>
+            <h3 class="font-bold text-base text-slate-800">本組 5 單字完成</h3>
+            <button onclick="resetDailyDeck()" class="px-4 py-2 bg-indigo-600 text-white text-xs font-bold rounded-xl">🔄 下一組</button>
+          </div>
+        `;
+        return;
+      }
+
+      const card = dailyDeck[currentCardIdx];
+      const linkedSongs = findLinkedSongs(card.word, card.lang);
+      const songBadge = linkedSongs.length > 0
+        ? `<div class="mt-3 px-3 py-1.5 bg-purple-50 border border-purple-200 rounded-lg text-[11px] text-purple-700 font-medium">
+             🎵 歌曲出現：《${linkedSongs.map(s => s.title).join("、")}》
+           </div>`
+        : "";
+
+      const revealBanner = lastSwipeResult
+        ? `<div class="mb-2.5 px-3 py-2 rounded-xl bg-slate-800 text-white text-xs text-center">
+             【${lastSwipeResult.word}】上次：${statusLabel(lastSwipeResult.prevStatus)} → 本次：${statusLabel(lastSwipeResult.newStatus)}
+           </div>`
+        : "";
+
+      const escapedWord = card.word.replace(/'/g, "\\'");
+
+      container.innerHTML = `
+        <div class="w-full">
+          ${revealBanner}
+          <div id="active-swipe-card" ondblclick="handleSwipeDecision('heard')"
+               class="swipe-card bg-white p-7 rounded-3xl border-2 border-slate-200 shadow-md cursor-grab active:cursor-grabbing flex flex-col justify-center min-h-[260px]">
+            <div class="text-center space-y-3">
+              <h2 class="text-3xl font-bold text-slate-800 tracking-wide">${card.word}</h2>
+              <div class="flex items-center justify-center gap-2">
+                <button onclick="event.stopPropagation(); stopAllAudio(); speakText('${escapedWord}', '${card.lang}', false)"
+                        class="inline-flex items-center gap-1 px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-full text-xs font-bold">
+                  🔊 發音
+                </button>
+                <button id="btn-card-loop" onclick="event.stopPropagation(); toggleCardLoop('${escapedWord}', '${card.lang}')"
+                        class="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-full text-xs font-bold">
+                  🔁 重複放
+                </button>
+              </div>
+              <details class="pt-2 text-xs text-slate-500">
+                <summary class="cursor-pointer text-indigo-600 font-medium select-none">字義與例句</summary>
+                <div class="mt-2 p-3 bg-slate-50 rounded-xl text-left space-y-1">
+                  <div class="font-bold text-slate-800 text-sm">${card.meaning}</div>
+                  <div class="text-slate-600 italic">${card.example || "（無例句）"}</div>
+                </div>
+              </details>
+              ${songBadge}
+            </div>
+          </div>
+        </div>
+      `;
+      attachDragEvents();
+    }
+
+    function statusLabel(s) {
+      if (s === "known") return "已了解";
+      if (s === "heard") return "有聽過";
+      if (s === "unknown") return "不知道";
+      return "首次";
+    }
+
+    function handleSwipeDecision(decision) {
+      if (currentCardIdx >= dailyDeck.length) return;
+      stopAllAudio();
+      const card = dailyDeck[currentCardIdx];
+      const target = appState.vocab.find(v => v.id === card.id);
+      const prevStatus = target ? target.status : null;
+
+      if (target) {
+        target.status = decision;
+        target.lastDate = new Date().toISOString().slice(0, 10);
+        saveState();
+        renderVocabTable();
+      }
+
+      lastSwipeResult = { word: card.word, prevStatus, newStatus: decision };
+      if (decision === "unknown") speakText(card.word, card.lang, false);
+
+      currentCardIdx++;
+      renderSwipeCard();
+    }
+
+    function attachDragEvents() {
+      const el = document.getElementById("active-swipe-card");
+      if (!el) return;
+      let startX = 0, currentX = 0, dragging = false;
+
+      const onStart = e => {
+        dragging = true;
+        startX = e.type.includes("mouse") ? e.clientX : e.touches[0].clientX;
+        el.classList.add("dragging");
+      };
+      const onMove = e => {
+        if (!dragging) return;
+        const x = e.type.includes("mouse") ? e.clientX : e.touches[0].clientX;
+        currentX = x - startX;
+        el.style.transform = `translateX(${currentX}px) rotate(${currentX * 0.05}deg)`;
+      };
+      const onEnd = () => {
+        if (!dragging) return;
+        dragging = false;
+        el.classList.remove("dragging");
+        if (currentX < -90) handleSwipeDecision("known");
+        else if (currentX > 90) handleSwipeDecision("unknown");
+        else el.style.transform = "";
+        currentX = 0;
+      };
+
+      el.addEventListener("mousedown", onStart);
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onEnd);
+      el.addEventListener("touchstart", onStart, { passive: true });
+      el.addEventListener("touchmove", onMove, { passive: true });
+      el.addEventListener("touchend", onEnd);
+    }
+
+    window.addEventListener("keydown", e => {
+      if (document.getElementById("sec-daily").classList.contains("hidden")) return;
+      if (["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+      if (e.key === "ArrowLeft") handleSwipeDecision("known");
+      if (e.key === "ArrowDown") handleSwipeDecision("heard");
+      if (e.key === "ArrowRight") handleSwipeDecision("unknown");
+    });
+
+    function renderVocabTable() {
+      const q = (document.getElementById("vocab-search").value || "").toLowerCase();
+      const tbody = document.getElementById("vocab-table-body");
+      const filtered = appState.vocab.filter(v =>
+        v.word.toLowerCase().includes(q) || v.meaning.toLowerCase().includes(q)
+      );
+      tbody.innerHTML = filtered.map(v => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-2.5 font-bold">${v.lang === "FR" ? "🇫🇷" : "🇬🇧"}</td>
+          <td class="p-2.5 font-bold text-slate-800">${v.word}</td>
+          <td class="p-2.5 text-slate-600">${v.meaning}</td>
+          <td class="p-2.5"><span class="px-2 py-0.5 rounded-full text-[11px] bg-slate-100">${statusLabel(v.status)}</span></td>
+          <td class="p-2.5"><button onclick="speakText('${v.word.replace(/'/g, "\\'")}', '${v.lang}')" class="text-indigo-600">🔊</button></td>
+        </tr>
+      `).join("");
+    }
+
+    // ==================== 2. AI 情境口說 ====================
+    const SCENARIO_HINTS = {
+      "登山健行（遇到蛇、看花、跟誰去、交通方式）": "情境提示：週末爬山，與誰同行、交通方式、沿途看到的花草或動物（如蛇）。",
+      "周末戶外烤肉（備料、生火、食物）": "情境提示：戶外烤肉備料、生火過程與食物口感。",
+      "巴黎咖啡館點餐與輕食": "情境提示：走進咖啡館點飲料與可頌、三明治。",
+      "地鐵站問路與買票": "情境提示：在地鐵站詢問轉乘路線或售票機操作。",
+      "聊寵物照顧與日常": "情境提示：介紹寵物作息、餵食與環境布置。"
+    };
+
+    function applyScenarioPrompt() {
+      const val = document.getElementById("scenario-select").value;
+      document.getElementById("scenario-hint").textContent = SCENARIO_HINTS[val] || `情境：${val}`;
+    }
+
+    function randomScenario() {
+      const sel = document.getElementById("scenario-select");
+      sel.selectedIndex = Math.floor(Math.random() * sel.options.length);
+      applyScenarioPrompt();
+    }
+
+    function launchUnitScenario(unitTitle) {
+      switchTab("tutor");
+      const sel = document.getElementById("scenario-select");
+      const opt = document.createElement("option");
+      opt.value = unitTitle;
+      opt.textContent = `📖 ${unitTitle}`;
+      sel.insertBefore(opt, sel.firstChild);
+      sel.selectedIndex = 0;
+      document.getElementById("scenario-hint").textContent = `情境：${unitTitle}`;
+    }
+
+    function startVoiceDictation() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) return alert("此瀏覽器不支援網頁語音辨識");
+      const rec = new SpeechRec();
+      rec.lang = "zh-TW";
+      rec.onresult = e => {
+        const box = document.getElementById("tutor-input");
+        box.value += (box.value ? " " : "") + e.results[0][0].transcript;
+      };
+      rec.start();
+    }
+
+    async function runAITutor() {
+      const userText = document.getElementById("tutor-input").value.trim();
+      if (!userText) return alert("請輸入句子");
+      const scenario = document.getElementById("scenario-select").value;
+      const apiKey = appState.geminiKey;
+
+      if (!apiKey) {
+        alert("請先於「⚙️ 設定與同步」填入 Gemini API Key");
+        openSettingsModal();
+        return;
+      }
+
+      const btn = document.getElementById("btn-run-tutor");
+      btn.disabled = true;
+      btn.textContent = "處理中...";
+
+      const prompt = `請針對情境「${scenario}」與學生輸入的句子「${userText}」，以台灣繁體中文精簡輸出以下四項（使用 HTML 標籤排版，語氣簡潔直接、無客套話）：
+1. <b>道地英法對照</b>：🇬🇧 英文句與 🇫🇷 法文句。
+2. <b>文法修正重點</b>：指出時態、陰陽性、人稱或語序調整處。
+3. <b>卡詞單字表</b>：列出學生用中文代替的字詞（英文 / 法文 / 中文）。
+4. <b>延伸情境追問</b>：提出 2 個具體細節問題引導繼續描述（附英法問句與中文翻譯）。`;
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        });
+        const data = await res.json();
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "無法取得回覆";
+        document.getElementById("tutor-result-box").classList.remove("hidden");
+        document.getElementById("tutor-ai-content").innerHTML = reply;
+      } catch (err) {
+        alert("API 錯誤：" + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "✨ 批改與追問";
+      }
+    }
+
+    // ==================== 3. 圖解書目錄（無前台音檔按鈕，支援重複播放） ====================
+    let currentBookUnit = null;
+
+    function renderBookTree() {
+      const container = document.getElementById("book-tree-container");
+      let totalUnits = 0, doneUnits = 0;
+
+      container.innerHTML = BOOK_CURRICULUM.map((p, pIdx) => {
+        const chapHtml = p.chapitres.map((c, cIdx) => {
+          const unitHtml = c.units.map((u, uIdx) => {
+            totalUnits++;
+            const key = `${pIdx}-${cIdx}-${uIdx}`;
+            const prog = appState.bookProgress[key] || { done: false, audioUrl: "" };
+            if (prog.done) doneUnits++;
+            const frPhrase = u.match(/\((.*?)\)/)?.[1] || u;
+
+            return `
+              <div class="flex flex-wrap items-center justify-between gap-2 py-2 px-3 rounded-xl hover:bg-slate-50 border border-slate-100">
+                <div class="flex items-center gap-2.5">
+                  <input type="checkbox" ${prog.done ? "checked" : ""} onchange="toggleBookUnit('${key}')" class="w-4 h-4 accent-indigo-600 rounded cursor-pointer" />
+                  <span class="text-xs font-medium ${prog.done ? "line-through text-slate-400" : "text-slate-700"}">${u}</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button onclick="playBookUnit('${u.replace(/'/g, "\\'")}', '${frPhrase.replace(/'/g, "\\'")}', '${key}')"
+                          class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-[11px] font-bold">
+                    🔊 播放
+                  </button>
+                  <button onclick="launchUnitScenario('${u.replace(/'/g, "\\'")}')"
+                          class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-lg text-[11px] font-medium">
+                    🗣️ 練情境
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join("");
+
+          return `
+            <div class="pl-2 border-l-2 border-indigo-100 space-y-1.5 my-2">
+              <div class="text-xs font-bold text-indigo-800">${c.name}</div>
+              <div class="space-y-1">${unitHtml}</div>
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <details class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5" ${pIdx === 0 ? "open" : ""}>
+            <summary class="font-bold text-xs text-slate-800 cursor-pointer select-none flex justify-between items-center">
+              <span>${p.partie}</span>
+              <span class="text-[11px] text-slate-400 font-normal">展開</span>
+            </summary>
+            <div class="mt-2.5 space-y-2.5">${chapHtml}</div>
+          </details>
+        `;
+      }).join("");
+
+      document.getElementById("book-progress-text").textContent = `${doneUnits} / ${totalUnits}`;
+    }
+
+    function toggleBookUnit(key) {
+      if (!appState.bookProgress[key]) appState.bookProgress[key] = { done: false, audioUrl: "" };
+      appState.bookProgress[key].done = !appState.bookProgress[key].done;
+      saveState();
+      renderBookTree();
+    }
+
+    function toggleBookLoop() {
+      isBookLooping = !isBookLooping;
+      const btn = document.getElementById("btn-book-loop");
+      const player = document.getElementById("cloud-audio-player");
+      if (isBookLooping) {
+        btn.textContent = "🔁 重複播放：開";
+        btn.className = "px-2.5 py-1 bg-indigo-600 text-white rounded text-xs font-bold";
+        player.loop = true;
+        requestWakeLock();
+        if (currentBookUnit) {
+          playBookUnit(currentBookUnit.unitTitle, currentBookUnit.frPhrase, currentBookUnit.key);
+        }
+      } else {
+        btn.textContent = "🔁 重複播放：關";
+        btn.className = "px-2.5 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded text-xs font-medium";
+        player.loop = false;
+        releaseWakeLock();
+      }
+    }
+
+    function playBookUnit(unitTitle, frPhrase, key) {
+      currentBookUnit = { unitTitle, frPhrase, key };
+      const prog = appState.bookProgress[key];
+      const player = document.getElementById("cloud-audio-player");
+      window.speechSynthesis.cancel();
+      clearTimeout(loopTimer);
+
+      document.getElementById("now-playing-title").textContent = unitTitle;
+
+      if (prog && prog.audioUrl) {
+        // 轉換 Google Drive 分享網址為直接串流格式
+        const fileIdMatch = prog.audioUrl.match(/[-\w]{25,}/);
+        const streamUrl = fileIdMatch ? `https://drive.google.com/uc?export=download&id=${fileIdMatch[0]}` : prog.audioUrl;
+        document.getElementById("now-playing-sub").textContent = "播放雲端原音檔";
+        player.src = streamUrl;
+        player.loop = isBookLooping;
+        player.playbackRate = parseFloat(document.getElementById("speech-rate").value);
+        updateMediaSession(unitTitle, "圖解法語單字原音");
+        if (isBookLooping) requestWakeLock();
+        player.play().catch(() => {
+          document.getElementById("now-playing-sub").textContent = "雲端音檔載入失敗，改用內建語音";
+          speakText(frPhrase, "FR", isBookLooping);
+        });
+      } else {
+        player.pause();
+        document.getElementById("now-playing-sub").textContent = `內建法語語音：${frPhrase}`;
+        speakText(frPhrase, "FR", isBookLooping);
+      }
+    }
+
+    // ==================== 4. 歌曲與歌詞庫（支援英法雙語） ====================
+    function toSpotifyEmbedUrl(url) {
+      if (!url) return "";
+      const match = url.match(/track\/([a-zA-Z0-9]+)/);
+      return match ? `https://open.spotify.com/embed/track/${match[1]}?utm_source=generator` : "";
+    }
+
+    function addSong() {
+      const lang = document.getElementById("song-lang").value;
+      const title = document.getElementById("song-title").value.trim();
+      const spotifyUrl = document.getElementById("song-spotify-url").value.trim();
+      const lyrics = document.getElementById("song-lyrics").value.trim();
+      if (!title) return alert("請輸入歌名");
+      appState.songs.unshift({ id: "s" + Date.now(), lang, title, spotifyUrl, lyrics });
+      saveState();
+      document.getElementById("song-title").value = "";
+      document.getElementById("song-spotify-url").value = "";
+      document.getElementById("song-lyrics").value = "";
+      renderSongs();
+    }
+
+    function renderSongs() {
+      const list = document.getElementById("songs-list");
+      list.innerHTML = appState.songs.map(s => {
+        const embed = toSpotifyEmbedUrl(s.spotifyUrl);
+        return `
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2.5">
+            <div class="font-bold text-sm text-slate-800">${s.lang === "EN" ? "🇬🇧" : "🇫🇷"} ${s.title}</div>
+            ${embed ? `<iframe style="border-radius:12px" src="${embed}" width="100%" height="80" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>` : ""}
+            <div class="bg-slate-50 p-3 rounded-xl text-xs text-slate-600 whitespace-pre-line max-h-36 overflow-y-auto">${s.lyrics || "（無歌詞）"}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // ==================== 5. 短影音筆記 ====================
+    function addReelNote() {
+      const lang = document.getElementById("reel-lang").value;
+      const url = document.getElementById("reel-url").value.trim();
+      const quote = document.getElementById("reel-quote").value.trim();
+      const note = document.getElementById("reel-note").value.trim();
+      if (!quote || !note) return alert("請填寫原文與中文意思");
+
+      appState.reels.unshift({ id: "r" + Date.now(), lang, url, quote, note });
+      appState.vocab.unshift({
+        id: "v" + Date.now(),
+        lang,
+        word: quote,
+        meaning: note,
+        example: "",
+        status: "heard",
+        lastDate: new Date().toISOString().slice(0, 10)
+      });
+      saveState();
+      document.getElementById("reel-url").value = "";
+      document.getElementById("reel-quote").value = "";
+      document.getElementById("reel-note").value = "";
+      renderReels();
+      renderVocabTable();
+    }
+
+    function renderReels() {
+      const list = document.getElementById("reels-list");
+      list.innerHTML = appState.reels.map(r => `
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-3">
+          <div class="space-y-0.5">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold">${r.lang === "FR" ? "🇫🇷" : "🇬🇧"}</span>
+              <span class="font-bold text-sm text-slate-800">${r.quote}</span>
+              <button onclick="speakText('${r.quote.replace(/'/g, "\\'")}', '${r.lang}')" class="text-indigo-600 text-xs">🔊</button>
+            </div>
+            <p class="text-xs text-slate-600">${r.note}</p>
+          </div>
+          ${r.url ? `<a href="${r.url}" target="_blank" class="px-2.5 py-1 bg-slate-100 rounded-lg text-xs text-slate-700">🔗 連結</a>` : ""}
+        </div>
+      `).join("");
+    }
+
+    // ==================== Google Apps Script 雲端同步與設定 ====================
+    function openSettingsModal() {
+      document.getElementById("setting-gemini-key").value = appState.geminiKey || "";
+      document.getElementById("setting-gas-url").value = appState.gasUrl || "";
+      document.getElementById("settings-modal").classList.remove("hidden");
+    }
+    function closeSettingsModal() { document.getElementById("settings-modal").classList.add("hidden"); }
+    function saveSettings() {
+      appState.geminiKey = document.getElementById("setting-gemini-key").value.trim();
+      appState.gasUrl = document.getElementById("setting-gas-url").value.trim();
+      saveState();
+      closeSettingsModal();
+    }
+
+    async function pushToCloud(silent = false) {
+      if (!appState.gasUrl) return !silent && alert("請先填入 Google Apps Script 網址");
+      document.getElementById("sync-status").textContent = "同步中...";
+      try {
+        await fetch(appState.gasUrl, {
+          method: "POST",
+          body: JSON.stringify({ action: "syncAll", payload: appState })
+        });
+        document.getElementById("sync-status").textContent = "已同步雲端";
+        if (!silent) alert("已同步至 Google Sheets");
+      } catch {
+        document.getElementById("sync-status").textContent = "同步失敗";
+      }
+    }
+
+    async function pullFromCloud() {
+      if (!appState.gasUrl) return alert("請先填入 Google Apps Script 網址");
+      document.getElementById("sync-status").textContent = "載入中...";
+      try {
+        const res = await fetch(appState.gasUrl);
+        const cloudData = await res.json();
+        if (cloudData.vocab) appState.vocab = cloudData.vocab;
+        if (cloudData.songs) appState.songs = cloudData.songs;
+        if (cloudData.reels) appState.reels = cloudData.reels;
+        if (cloudData.bookProgress) appState.bookProgress = cloudData.bookProgress;
+        localStorage.setItem("polyglot_hub_v2", JSON.stringify(appState));
+        initApp();
+        document.getElementById("sync-status").textContent = "已載入雲端";
+        alert("雲端資料載入完成");
+      } catch {
+        document.getElementById("sync-status").textContent = "載入失敗";
+      }
+    }
+
+    function openAddVocabModal() { document.getElementById("add-vocab-modal").classList.remove("hidden"); }
+    function closeAddVocabModal() { document.getElementById("add-vocab-modal").classList.add("hidden"); }
+    function saveNewVocab() {
+      const lang = document.getElementById("new-vocab-lang").value;
+      const word = document.getElementById("new-vocab-word").value.trim();
+      const meaning = document.getElementById("new-vocab-meaning").value.trim();
+      const example = document.getElementById("new-vocab-example").value.trim();
+      if (!word || !meaning) return alert("請填寫單字與中文意思");
+      appState.vocab.unshift({ id: "v" + Date.now(), lang, word, meaning, example, status: "unknown", lastDate: null });
+      saveState();
+      closeAddVocabModal();
+      renderVocabTable();
+      resetDailyDeck();
+    }
+
+    function exportBackupJSON() {
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `polyglot_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+    }
+
+    function initApp() {
+      resetDailyDeck();
+      renderVocabTable();
+      renderBookTree();
+      renderSongs();
+      renderReels();
+      if (appState.gasUrl) document.getElementById("sync-status").textContent = "雲端已連線";
+    }
+    initApp();
+  </script>
+</body>
+</html>
